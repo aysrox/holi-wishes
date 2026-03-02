@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Join the Virtual Holi Meet 🎨">
+    <meta property="og:description"
+        content="Someone sent you a secure video greeting. Click to decrypt and view the message.">
+    <meta property="og:image" content="YOUR_IMAGE_URL_HERE">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Holi Virtual Meet</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@3.21.0/dist/tf-core.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter@3.21.0/dist/tf-converter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@3.21.0/dist/tf-backend-webgl.js"></script>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/@tensorflow-models/face-landmarks-detection@1.0.2/dist/face-landmarks-detection.js"></script>
+    <style>
+        #video-container {
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Mirror BOTH the video and the canvas to keep the AR aligned */
+        video,
+        #fx-canvas {
+            transform: scaleX(-1);
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen font-sans">
+
+    <div id="creator-ui"
+        class="hidden text-center max-w-md w-full p-6 bg-gray-800 rounded-xl shadow-2xl border border-gray-700">
+        <h1 class="text-3xl font-bold mb-2 text-pink-500">Holi Wish Generator</h1>
+        <p class="text-gray-400 mb-6">Create a secret link to wish your friends with a virtual splash.</p>
+
+        <input type="text" id="sender-name" placeholder="Enter your name..."
+            class="w-full px-4 py-3 rounded bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-pink-500 mb-4">
+
+        <button id="generate-btn"
+            class="w-full bg-gradient-to-r from-pink-500 to-orange-400 hover:from-pink-600 hover:to-orange-500 text-white font-bold py-3 px-4 rounded transition">
+            Generate Secret Link
+        </button>
+
+        <div id="link-container" class="hidden mt-6">
+            <p class="text-sm text-gray-400 mb-2">Share this link with your target:</p>
+            <div class="flex items-center bg-gray-900 p-2 rounded border border-gray-700">
+                <input type="text" id="generated-link" readonly
+                    class="bg-transparent text-sm text-green-400 w-full outline-none">
+                <button id="copy-btn" class="ml-2 text-sm bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded">Copy</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="victim-ui" class="hidden w-full max-w-4xl p-4 flex flex-col items-center">
+        <h2 id="greeting-text" class="text-xl md:text-2xl font-semibold mb-6 text-center break-words">
+            Someone wants to convey a Holi message...
+        </h2>
+
+        <div
+            class="bg-gray-800 p-3 md:p-4 rounded-2xl shadow-2xl w-full max-w-3xl border border-gray-700 flex flex-col items-center">
+
+            <div
+                class="relative inline-flex justify-center items-center rounded-xl overflow-hidden bg-black shadow-inner">
+
+                <div
+                    class="relative inline-flex justify-center items-center rounded-xl overflow-hidden bg-black shadow-inner w-full sm:w-auto">
+
+                    <div id="camera-placeholder"
+                        class="flex flex-col items-center justify-center text-gray-500 p-10 z-10 w-full sm:w-[640px] aspect-video">
+                        <svg class="w-16 h-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z">
+                            </path>
+                        </svg>
+                        <p class="text-lg">Camera is off</p>
+                    </div>
+
+                    <video id="webcam" autoplay playsinline
+                        class="hidden block max-w-full h-auto max-h-[70vh] -scale-x-100"></video>
+                    <canvas id="fx-canvas"
+                        class="absolute top-0 left-0 w-full h-full pointer-events-none -scale-x-100"></canvas>
+                </div>
+
+                <video id="webcam" autoplay playsinline
+                    class="hidden block max-w-full h-auto max-h-[70vh] -scale-x-100"></video>
+
+                <canvas id="fx-canvas"
+                    class="absolute top-0 left-0 w-full h-full pointer-events-none -scale-x-100"></canvas>
+            </div>
+
+            <div class="flex flex-wrap justify-center items-center gap-4 mt-6 w-full">
+                <button class="bg-gray-700 p-3 rounded-full opacity-50 cursor-not-allowed hidden sm:block">🎤</button>
+                <button id="join-meet-btn"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-8 rounded-full transition shadow-lg w-full sm:w-auto">
+                    Ask to Join
+                </button>
+            </div>
+
+            <div id="share-controls" class="hidden mt-6 flex flex-col items-center gap-3 w-full">
+                <button id="snap-btn"
+                    class="bg-gradient-to-r from-pink-500 to-yellow-500 hover:from-pink-600 hover:to-yellow-600 text-white font-bold py-3 px-8 rounded-full transition shadow-lg flex items-center gap-2">
+                    📸 Capture & Share
+                </button>
+                <a href="/" class="text-sm text-gray-400 hover:text-white underline">Create your own link</a>
+            </div>
+        </div>
+        <p id="status-text" class="mt-4 text-xs md:text-sm text-yellow-400 font-mono hidden text-center px-4">Waiting
+            for camera access...</p>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
